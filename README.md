@@ -43,6 +43,8 @@ curl -fsSL https://snim.dev/install.sh | bash
 
 Screen recording on Linux needs PipeWire and `xdg-desktop-portal`.
 
+Global hotkeys on Linux use the GlobalShortcuts portal where the desktop offers it (KDE Plasma, GNOME 48+) and key grabs on X11 sessions (Xfce, Cinnamon and MATE as in Linux Mint). Qt's xcb platform plugin needs `libxcb-cursor0` on X11.
+
 ## Build from source
 
 You need CMake 3.31 or newer, Ninja, a C++20 compiler and Qt 6.5 or newer. A distribution's Qt can be too old: Ubuntu 24.04 ships 6.4.

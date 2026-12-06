@@ -12,7 +12,9 @@
 #include "hotkeys/ScreenshotKey.h"
 #include "hotkeys/ScreenshotKeySwap.h"
 #include "hotkeys/WinKeyMapping.h"
+#include "hotkeys/screenshotkey/GSettingsScreenshotKey.h"
 #include "hotkeys/screenshotkey/GnomeScreenshotKey.h"
+#include "hotkeys/screenshotkey/XfceScreenshotKey.h"
 #include "hotkeys/screenshotkey/MacScreenshotKey.h"
 #include "hotkeys/screenshotkey/UnsupportedScreenshotKey.h"
 
@@ -1007,6 +1009,122 @@ private slots:
         QCOMPARE(swap.key().support(), ScreenshotKey::Support::Unsupported);
         QVERIFY(!swap.swap().ok);
         QVERIFY(!swap.isSwapped());
+    }
+
+    void x11DesktopsChooseTheirOwnKey()
+    {
+        const HotkeyPlatform l = HotkeyPlatform::Linux;
+        QCOMPARE(chooseScreenshotKey(l, "XFCE", false, true), ScreenshotKeyKind::Xfce);
+        QCOMPARE(chooseScreenshotKey(l, "X-Cinnamon", false, true), ScreenshotKeyKind::Cinnamon);
+        QCOMPARE(chooseScreenshotKey(l, "MATE", false, true), ScreenshotKeyKind::Mate);
+        // Without Snim's key grabs there is nothing to put on the freed key.
+        QCOMPARE(chooseScreenshotKey(l, "XFCE", false, false), ScreenshotKeyKind::Unsupported);
+        QCOMPARE(chooseScreenshotKey(l, "X-Cinnamon", true, false), ScreenshotKeyKind::Unsupported);
+    }
+
+    void xfceReleasesAndRestoresPrint()
+    {
+        QStringList calls;
+        QString printValue = QStringLiteral("xfce4-screenshooter\n");
+        bool hasPrint = true;
+        XfceScreenshotKey key([&](const QStringList &args) -> std::optional<QString> {
+            calls << args.join(' ');
+            const QString prop = args.at(3);
+            if (prop == "/commands/custom/override")
+                return QStringLiteral("true\n");
+            if (args.contains("-r")) {
+                hasPrint = false;
+                return QString();
+            }
+            if (args.contains("-s")) {
+                hasPrint = true;
+                printValue = args.last();
+                return QString();
+            }
+            return hasPrint ? std::optional<QString>(printValue) : std::nullopt;
+        });
+        QCOMPARE(key.support(), ScreenshotKey::Support::Automatic);
+        QCOMPARE(key.holderOf(QKeySequence(Qt::Key_Print)), QStringLiteral("Xfce"));
+        QVERIFY(key.holderOf(QKeySequence("Ctrl+Alt+S")).isEmpty());
+
+        const ScreenshotKey::Result released = key.release();
+        QVERIFY(released.ok);
+        QCOMPARE(released.memento, QStringLiteral("xfce4-screenshooter"));
+        QVERIFY(!hasPrint);
+        QVERIFY(key.holderOf(QKeySequence(Qt::Key_Print)).isEmpty());
+
+        QVERIFY(key.restore(released.memento).ok);
+        QVERIFY(hasPrint);
+        QCOMPARE(printValue, QStringLiteral("xfce4-screenshooter"));
+    }
+
+    void xfceRefusesWithoutOverride()
+    {
+        XfceScreenshotKey key([](const QStringList &) -> std::optional<QString> {
+            return QStringLiteral("false");
+        });
+        QVERIFY(!key.release().ok);
+    }
+
+    void cinnamonKeepsOtherKeysOnRelease()
+    {
+        QString value = QStringLiteral("['Print', '<Super>s']\n");
+        QStringList sets;
+        GSettingsScreenshotKey key(GSettingsScreenshotKey::cinnamon(),
+                                   [&](const QStringList &args) -> std::optional<QString> {
+            if (args.first() == "get")
+                return value;
+            sets << args.join(' ');
+            if (args.first() == "set")
+                value = args.last();
+            return QString();
+        });
+        QCOMPARE(key.holderOf(QKeySequence(Qt::Key_Print)), QStringLiteral("Cinnamon"));
+        const ScreenshotKey::Result released = key.release();
+        QVERIFY(released.ok);
+        QCOMPARE(value, QStringLiteral("['<Super>s']"));
+        QVERIFY(key.restore(released.memento).ok);
+        QCOMPARE(value, QStringLiteral("['Print', '<Super>s']"));
+    }
+
+    void cinnamonRestoresADefaultByReset()
+    {
+        QStringList calls;
+        GSettingsScreenshotKey key(GSettingsScreenshotKey::cinnamon(),
+                                   [&](const QStringList &args) -> std::optional<QString> {
+            calls << args.first();
+            return QStringLiteral("['Print']");
+        });
+        QVERIFY(key.restore(QStringLiteral("['Print']")).ok);
+        QCOMPARE(calls, QStringList{QStringLiteral("reset")});
+    }
+
+    void mateDisablesAndRestoresTheString()
+    {
+        QString value = QStringLiteral("'Print'\n");
+        GSettingsScreenshotKey key(GSettingsScreenshotKey::mate(),
+                                   [&](const QStringList &args) -> std::optional<QString> {
+            if (args.first() == "get")
+                return value;
+            if (args.first() == "set")
+                value = args.last();
+            if (args.first() == "reset")
+                value = QStringLiteral("'Print'");
+            return QString();
+        });
+        QCOMPARE(key.holderOf(QKeySequence(Qt::Key_Print)), QStringLiteral("MATE"));
+        const ScreenshotKey::Result released = key.release();
+        QVERIFY(released.ok);
+        QCOMPARE(value, QStringLiteral("'disabled'"));
+        QVERIFY(key.restore(released.memento).ok);
+        QCOMPARE(value.trimmed(), QStringLiteral("'Print'"));
+    }
+
+    void failedReadReleasesNothing()
+    {
+        GSettingsScreenshotKey key(GSettingsScreenshotKey::cinnamon(),
+                                   [](const QStringList &) { return std::optional<QString>(); });
+        QVERIFY(!key.release().ok);
     }
 };
 

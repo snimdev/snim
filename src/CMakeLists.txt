@@ -510,6 +510,8 @@ target_sources(snim_lib PRIVATE
         hotkeys/WinKeyMapping.h
         hotkeys/PortalKeyMapping.cpp
         hotkeys/PortalKeyMapping.h
+        hotkeys/X11KeyMapping.cpp
+        hotkeys/X11KeyMapping.h
         hotkeys/backends/StubHotkeyBackend.h
         hotkeys/ScreenshotKey.cpp
         hotkeys/ScreenshotKey.h
@@ -522,6 +524,8 @@ target_sources(snim_lib PRIVATE
         hotkeys/screenshotkey/UnsupportedScreenshotKey.h
         hotkeys/screenshotkey/GnomeScreenshotKey.cpp
         hotkeys/screenshotkey/GnomeScreenshotKey.h
+        hotkeys/screenshotkey/GSettingsScreenshotKey.cpp
+        hotkeys/screenshotkey/GSettingsScreenshotKey.h
         hotkeys/screenshotkey/MacScreenshotKey.cpp
         hotkeys/screenshotkey/MacScreenshotKey.h)
 
@@ -540,7 +544,17 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             hotkeys/backends/PortalHotkeyBackend.cpp
             hotkeys/backends/PortalHotkeyBackend.h
             hotkeys/screenshotkey/KdeScreenshotKey.cpp
-            hotkeys/screenshotkey/KdeScreenshotKey.h)
+            hotkeys/screenshotkey/KdeScreenshotKey.h
+            hotkeys/screenshotkey/XfceScreenshotKey.cpp
+            hotkeys/screenshotkey/XfceScreenshotKey.h)
+    # Key grabs for X11 sessions (Xfce, Cinnamon, MATE): the desktops without the portal.
+    if(XCB_AVAILABLE)
+        target_sources(snim_lib PRIVATE
+                hotkeys/backends/X11HotkeyBackend.cpp
+                hotkeys/backends/X11HotkeyBackend.h)
+        target_link_libraries(snim_lib PRIVATE PkgConfig::XCB)
+        target_compile_definitions(snim_lib PUBLIC SNIM_HAVE_X11_HOTKEYS)
+    endif()
 endif()
 
 if(WIN32)

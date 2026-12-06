@@ -1,8 +1,11 @@
 #include <QtTest>
+#include <QSet>
 
 #include "hotkeys/MacKeyMapping.h"
 #include "hotkeys/PortalKeyMapping.h"
+#include "hotkeys/HotkeyBackendFactory.h"
 #include "hotkeys/WinKeyMapping.h"
+#include "hotkeys/X11KeyMapping.h"
 
 using namespace Hotkeys;
 
@@ -184,6 +187,56 @@ private slots:
         QVERIFY(toPortalTrigger(QKeySequence()).isEmpty());
         QVERIFY(toPortalTrigger(QKeySequence("")).isEmpty());
         QVERIFY(toPortalTrigger(QKeySequence("Ctrl+Insert")).isEmpty());
+    }
+
+    // --- X11 key grabs -------------------------------------------------------
+
+    void x11MapsModifiersAndKeys()
+    {
+        const auto hk = toX11Hotkey(QKeySequence("Ctrl+Alt+S"));
+        QVERIFY(hk.has_value());
+        QCOMPARE(hk->keysym, quint32('s'));                      // lowercase, not Qt's 'S'
+        QCOMPARE(hk->modifiers, kX11Control | kX11Alt);
+        QCOMPARE(toX11Hotkey(QKeySequence("Meta+Shift+F5"))->modifiers, kX11Super | kX11Shift);
+        QCOMPARE(toX11Hotkey(QKeySequence("Meta+Shift+F5"))->keysym, quint32(0xffc2));
+        QCOMPARE(toX11Hotkey(QKeySequence(Qt::Key_Print))->keysym, quint32(0xff61));
+        QCOMPARE(toX11Hotkey(QKeySequence("Ctrl+5"))->keysym, quint32('5'));
+    }
+
+    void x11UnmappableIsEmpty()
+    {
+        QVERIFY(!toX11Hotkey(QKeySequence()).has_value());
+        QVERIFY(!toX11Hotkey(QKeySequence(Qt::Key_Control)).has_value());
+    }
+
+    void x11FindsKeycodesInTheMapping()
+    {
+        X11KeyboardMap map;
+        map.firstKeycode = 10;
+        map.keysymsPerKeycode = 2;
+        map.keysyms = {'1', '!', 'a', 'A', 0xff61, 0};        // keycodes 10, 11, 12
+        QCOMPARE(keycodeForKeysym(map, 'a').value(), quint8(11));
+        QCOMPARE(keycodeForKeysym(map, '!').value(), quint8(10));
+        QCOMPARE(keycodeForKeysym(map, 0xff61).value(), quint8(12));
+        QVERIFY(!keycodeForKeysym(map, 'z').has_value());
+        QVERIFY(!keycodeForKeysym(X11KeyboardMap{}, 'a').has_value());
+    }
+
+    void x11GrabsEveryLockCombination()
+    {
+        const QList<quint32> v = withLockVariants(kX11Control);
+        QCOMPARE(v.size(), 4);
+        QCOMPARE(QSet<quint32>(v.begin(), v.end()).size(), 4);
+        for (const quint32 mods : v)
+            QCOMPARE(mods & kX11RelevantMods, kX11Control);
+    }
+
+    void linuxBackendChoice()
+    {
+        QCOMPARE(chooseLinuxBackend(true, true, true), LinuxHotkeyBackend::Portal);
+        QCOMPARE(chooseLinuxBackend(false, true, true), LinuxHotkeyBackend::X11);
+        QCOMPARE(chooseLinuxBackend(false, false, true), LinuxHotkeyBackend::None);
+        QCOMPARE(chooseLinuxBackend(false, true, false), LinuxHotkeyBackend::None);
     }
 };
 

@@ -53,12 +53,14 @@ public:
     virtual Result restore(const QString &memento) = 0;
 };
 
-enum class ScreenshotKeyKind { Windows, Mac, Kde, Gnome, Unsupported };
+enum class ScreenshotKeyKind { Windows, Mac, Kde, Gnome, Xfce, Cinnamon, Mate, Unsupported };
 
-// Pure: the strategy for this platform and XDG_CURRENT_DESKTOP; Linux needs the portal.
+// Pure: the strategy for this platform and XDG_CURRENT_DESKTOP. KDE and GNOME need the
+// portal; Xfce, Cinnamon and MATE need Snim's own X11 key grabs (x11Hotkeys).
 [[nodiscard]] ScreenshotKeyKind chooseScreenshotKey(HotkeyPlatform platform,
                                                     const QString &currentDesktop,
-                                                    bool portalAvailable);
+                                                    bool portalAvailable,
+                                                    bool x11Hotkeys = false);
 
 // Snim's bindings after the swap: Print, or the macOS system keys (Qt's Ctrl is Command).
 [[nodiscard]] QList<HotkeyBinding> screenshotKeyPreset(HotkeyPlatform platform);

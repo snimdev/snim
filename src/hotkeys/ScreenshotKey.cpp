@@ -5,7 +5,7 @@
 namespace Hotkeys {
 
 ScreenshotKeyKind chooseScreenshotKey(HotkeyPlatform platform, const QString &currentDesktop,
-                                      bool portalAvailable)
+                                      bool portalAvailable, bool x11Hotkeys)
 {
     switch (platform) {
     case HotkeyPlatform::Windows: return ScreenshotKeyKind::Windows;
@@ -13,6 +13,15 @@ ScreenshotKeyKind chooseScreenshotKey(HotkeyPlatform platform, const QString &cu
     case HotkeyPlatform::Linux:   break;
     }
 
+    // Snim's own X11 grabs hold the key once the desktop lets go of it.
+    if (x11Hotkeys) {
+        if (Core::desktopIs(currentDesktop, QStringLiteral("XFCE")))
+            return ScreenshotKeyKind::Xfce;
+        if (Core::desktopIs(currentDesktop, QStringLiteral("X-Cinnamon")))
+            return ScreenshotKeyKind::Cinnamon;
+        if (Core::desktopIs(currentDesktop, QStringLiteral("MATE")))
+            return ScreenshotKeyKind::Mate;
+    }
     // Without the GlobalShortcuts portal Snim has no hotkeys to put on the key.
     if (!portalAvailable)
         return ScreenshotKeyKind::Unsupported;

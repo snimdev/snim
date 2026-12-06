@@ -94,6 +94,9 @@ endif()
 # The Secret Service client behind the Linux keychain.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND SNIM_TESTS tst_secretservice)
+    if(XCB_AVAILABLE)
+        list(APPEND SNIM_TESTS tst_x11hotkeybackend)
+    endif()
 endif()
 
 foreach(test_name ${SNIM_TESTS})
